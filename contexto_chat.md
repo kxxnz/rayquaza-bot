@@ -3,7 +3,7 @@
 **Projeto:** `rayquaza-bot`
 **Diretorio raiz:** `E:\Scripts\rayquaza-bot`
 **Parte:** `1/1`
-**Arquivos nesta parte:** `37`
+**Arquivos nesta parte:** `41`
 
 > Arquivo gerado automaticamente para uso como contexto do projeto.
 
@@ -16,6 +16,7 @@
 - `.vscode/settings.json`
 - `app/__init__.py`
 - `app/api/__init__.py`
+- `app/api/autenticacao.py`
 - `app/api/server.py`
 - `app/bot.py`
 - `app/commands/__init__.py`
@@ -46,6 +47,9 @@
 - `services/monitoramento_de_voos/monitor.py`
 - `services/monitoramento_de_voos/notificador.py`
 - `services/monitoramento_de_voos/scheduler.py`
+- `tests/__init__.py`
+- `tests/test_autenticacao_api.py`
+- `tests/test_readiness_api.py`
 
 ---
 
@@ -82,26 +86,20 @@ LICENSE
 
 ```text
 BOT_TOKEN=
-
 API_HOST=127.0.0.1
 API_PORT=8080
 API_TOKEN=
-
 CANAL_DE_PROMOCOES_DE_VOO=
 TICKET_PANEL_CHANNEL_ID=
 TICKET_CATEGORY_ID=
-
 SERPAPI_KEY=
-
 RAYQUAZA_API_URL=
-
 VOO_AEROPORTO_ORIGEM=
 VOO_AEROPORTO_DESTINO=
 VOO_DATA_IDA=
 VOO_DATA_VOLTA=
 VOO_PRECO_MAXIMO=
 VOO_MOEDA=
-
 VOO_INTERVALO_MINUTOS=
 VOO_MAX_RETRIES=
 VOO_TIMEOUT_CICLO_SEGUNDOS=
@@ -149,6 +147,9 @@ jobs:
 
       - name: Instalar dependencias
         run: pip install -r requirements.txt
+
+      - name: Executar testes
+        run: python -m unittest discover -s tests -v
 
       - name: Validar sintaxe
         run: python -m compileall app services main.py
@@ -490,6 +491,56 @@ __marimo__/
 
 ---
 
+## `app/api/autenticacao.py`
+
+**Caminho relativo:** `app/api/autenticacao.py`
+
+```python
+import logging
+import secrets
+
+from aiohttp import web
+
+
+logger = logging.getLogger(__name__)
+
+
+def validar_autorizacao(cabecalho: str | None, api_token: str) -> bool:
+    if not cabecalho:
+        return False
+
+    partes = cabecalho.split()
+
+    if len(partes) != 2 or partes[0].lower() != "bearer":
+        return False
+
+    return secrets.compare_digest(partes[1], api_token)
+
+
+def criar_middleware_autenticacao(api_token: str):
+    @web.middleware
+    async def autenticar_requisicao(request: web.Request, handler):
+        if not request.path.startswith("/notificacoes/"):
+            return await handler(request)
+
+        cabecalho = request.headers.get("Authorization")
+
+        if validar_autorizacao(cabecalho, api_token):
+            return await handler(request)
+
+        logger.warning("Acesso nao autorizado | metodo=%s | caminho=%s | origem=%s", request.method, request.path, request.remote)
+
+        return web.json_response(
+            {"erro": "nao autorizado."},
+            status=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return autenticar_requisicao
+```
+
+---
+
 ## `app/api/server.py`
 
 **Caminho relativo:** `app/api/server.py`
@@ -497,93 +548,71 @@ __marimo__/
 ```python
 import logging
 from typing import Any
-
 import discord
 from aiohttp import web
 from discord.ext import commands
+from app.api.autenticacao import criar_middleware_autenticacao
 from app.notifications.promocoes_de_voo import PromocaoDeVoo, criar_embed_promocao_de_voo
-
-
 logger = logging.getLogger(__name__)
-
-
 class RayquazaAPI:
-    def __init__(self, bot: commands.Bot, host: str, port: int, notification_channel_id: int) -> None:
+    def __init__(self, bot: commands.Bot, host: str, port: int, notification_channel_id: int, api_token: str) -> None:
         self.bot = bot
         self.host = host
         self.port = port
         self.notification_channel_id = notification_channel_id
-        
+        self.api_token = api_token
         self.runner: web.AppRunner | None = None
         self.site: web.TCPSite | None = None
-        
     async def start(self) -> None:
-        app = web.Application()
-        
+        app = web.Application(middlewares=[criar_middleware_autenticacao(self.api_token)])
         app.router.add_get("/health", self.verificar_saude)
+        app.router.add_get("/ready", self.verificar_prontidao)
         app.router.add_post("/notificacoes/teste", self.enviar_noticacao_de_teste)
         app.router.add_post("/notificacoes/promocoes-de-voo", self.enviar_promocao_de_voo)
-        
         self.runner = web.AppRunner(app)
         await self.runner.setup()
-        
         self.site = web.TCPSite(self.runner, self.host, self.port)
         await self.site.start()
-        
         logger.info(f"API do Rayquaza iniciada em http://{self.host}:{self.port}")
-        
     async def finalizar(self) -> None:
         if self.runner is None:
             return
-        
         await self.runner.cleanup()
-        
         self.runner = None
         self.site = None
-        
         logger.info("API do Rayquaza finalizada.")
-        
     async def verificar_saude(self, request: web.Request) -> web.Response:
         return web.json_response({"status": "online", "servico": "rayquaza-bot"})
-    
+    async def verificar_prontidao(self, request: web.Request) -> web.Response:
+        if self.bot.is_ready():
+            return web.json_response({"status": "ready", "servico": "rayquaza-bot", "discord": True})
+        return web.json_response({"status": "not_ready", "servico": "rayquaza-bot", "discord": False}, status=503)
     async def enviar_noticacao_de_teste(self, request: web.Request) -> web.Response:
         try:
             dados = await request.json()
         except (ValueError, TypeError):
             return web.json_response({"erro": "tem q ser um json valido."}, status=400)
-        
         mensagem = self.obter_mensagem(dados)
-        
         if mensagem is None:
             return web.json_response({"erro": "o campo mensagem eh obrigatorio e tem q conter entre 1 e 2000 caracteres."}, status=400)
-        
         try:
             canal = await self.obter_canal()
         except discord.DiscordException:
             logger.exception("nao foi possivel localizar o canal | canal_id=%s", self.notification_channel_id)
-            
             return web.json_response({"erro": "nao foi possivel localizar o canal de notificacoes."}, status=500)
-        
         if canal is None or not hasattr(canal, "send"):
             logger.error("o canal de notificacoes nao eh valido para enviar mensagens | canal_id=%s", self.notification_channel_id)
-            
             return web.json_response({"erro": "o canal configurado nao aceita mensagens."}, status=500)
-        
-        try: 
+        try:
             await canal.send(mensagem)
         except discord.DiscordException:
             logger.exception("erro ao enviar notificacao | canal_id=%s", self.notification_channel_id)
-            
             return web.json_response({"erro": "nao foi possível enviar a mensagem ao discord."}, status=500)
-        
         logger.info("notificacao enviada com sucesso | canal_id=%s", self.notification_channel_id)
-        
         return web.json_response({"status": "notificacao enviada com sucesso.", "canal_id": self.notification_channel_id})
-    
     async def enviar_promocao_de_voo(self, request: web.Request) -> web.Response:
         try:
             dados = await request.json()
-            
             promocao = PromocaoDeVoo(origem=dados["origem"],
                                      destino=dados["destino"],
                                      preco=float(dados["preco"]),
@@ -596,49 +625,34 @@ class RayquazaAPI:
                                      horario_saida=dados["horario_saida"],
                                      link=dados["link"])
         except (KeyError, TypeError, ValueError):
-            return web.json_response({"erro": "os dados de promocao de voo sao invalidos ou estao incompletos"}, status = 400)
-        
+            return web.json_response({"erro": "os dados de promocao de voo sao invalidos ou estao incompletos"}, status=400)
         canal = await self.obter_canal()
-        
         if canal is None or not hasattr(canal, "send"):
             logger.error("o canal de notificacoes nao eh valido | canal_id %s", self.notification_channel_id)
-            
-            return web.json_response({"erro": "o canal configurado nao aceita mensagens"}, status = 500)
-        
+            return web.json_response({"erro": "o canal configurado nao aceita mensagens"}, status=500)
         embed = criar_embed_promocao_de_voo(promocao)
-        
         try:
             await canal.send(embed=embed)
         except discord.DiscordException:
             logger.exception("erro ao enviar promocao de voo | canal_id=%s", self.notification_channel_id)
-            
-            return web.json_response({"erro": "nao foi possivel enviar a promocao ao discord"}, status = 500)
-        
+            return web.json_response({"erro": "nao foi possivel enviar a promocao ao discord"}, status=500)
         logger.info("promocao de voo enviada com sucesso | rota=%s-%s | preco=%.2f | canal_id=%s", promocao.origem, promocao.destino, promocao.preco, self.notification_channel_id)
-        
         return web.json_response({"status": "promocao de voo enviada com sucesso.", "canal_id": self.notification_channel_id})
-    
     def obter_mensagem(self, dados: dict[str, Any]) -> str | None:
         if not isinstance(dados, dict):
             return None
-        
         mensagem = dados.get("mensagem")
-        
         if not isinstance(mensagem, str) or not (1 <= len(mensagem) <= 2000):
             return None
-        
         return mensagem
-    
     async def obter_canal(self) -> discord.abc.Messageable | None:
         canal = self.bot.get_channel(self.notification_channel_id)
-        
         if canal is None:
             try:
                 canal = await self.bot.fetch_channel(self.notification_channel_id)
             except discord.DiscordException:
                 logger.exception("erro ao buscar o canal de notificacoes | canal_id=%s", self.notification_channel_id)
                 return None
-        
         return canal
 ```
 
@@ -660,35 +674,36 @@ from app.tickets.painel import PainelTickets
 class RayquazaBot(commands.Bot):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        
+
         self.servidor_api = RayquazaAPI(bot=self,
                                         host=configuracoes.api_host,
                                         port=configuracoes.api_port,
-                                        notification_channel_id=configuracoes.notification_channel_id)
-    
+                                        notification_channel_id=configuracoes.notification_channel_id,
+                                        api_token=configuracoes.api_token)
+
     async def setup_hook(self) -> None:
         # carregar as extensões do bot
         await self.load_extension("app.commands.general")
         await self.load_extension("app.commands.tickets")
         await self.load_extension("app.events.ready")
         await self.load_extension("app.events.membros")
-        
+
         self.add_view(PainelTickets())
-        
+
         # inicia o servidor da api
         await self.servidor_api.start()
-    
+
     async def close(self) -> None:
         # finaliza o servidor da api
         await self.servidor_api.finalizar()
-        
+
         await super().close()
-        
+
 
 def criar_bot() -> RayquazaBot:
     intents = discord.Intents.all()
     intents.message_content = True
-    
+
     return RayquazaBot(command_prefix=configuracoes.command_prefix,
                        intents=intents,
                        help_command=None)
@@ -843,7 +858,9 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
+
 load_dotenv()
+
 
 @dataclass(frozen=True)
 class Configuracoes:
@@ -851,15 +868,17 @@ class Configuracoes:
     command_prefix: str
     api_host: str
     api_port: int
+    api_token: str
     notification_channel_id: int
     ticket_panel_channel_id: int
     ticket_category_id: int
-    
+
 
 def carregar_as_configuracoes() -> Configuracoes:
     bot_token = os.getenv("BOT_TOKEN")
     api_host = os.getenv("API_HOST")
     api_port = int(os.getenv("API_PORT"))
+    api_token = os.getenv("API_TOKEN")
     notification_channel_id = int(os.getenv("CANAL_DE_PROMOCOES_DE_VOO"))
     ticket_panel_channel_id = int(os.getenv("TICKET_PANEL_CHANNEL_ID"))
     ticket_category_id = int(os.getenv("TICKET_CATEGORY_ID"))
@@ -870,6 +889,8 @@ def carregar_as_configuracoes() -> Configuracoes:
         raise ValueError("O host da API nao foi configurado/encontrado.")
     if not api_port:
         raise ValueError("A porta da API nao foi configurada/encontrada.")
+    if not api_token:
+        raise ValueError("O token da API nao foi configurado/encontrado.")
     if not notification_channel_id:
         raise ValueError("O ID do canal de notificacoes nao foi configurado/encontrado.")
     if not ticket_panel_channel_id:
@@ -881,6 +902,7 @@ def carregar_as_configuracoes() -> Configuracoes:
                          command_prefix='.',
                          api_host=api_host,
                          api_port=api_port,
+                         api_token=api_token,
                          notification_channel_id=notification_channel_id,
                          ticket_category_id=ticket_category_id,
                          ticket_panel_channel_id=ticket_panel_channel_id)
@@ -1408,14 +1430,13 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=5)"
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 20s
     networks:
-      - rayquaza-network
-
+      - homelab-network
   monitoramento-de-voos:
     image: jpwrlld/rayquaza-bot:${IMAGE_TAG:-latest}
     container_name: monitoramento-de-voos
@@ -1430,11 +1451,11 @@ services:
       rayquaza-bot:
         condition: service_healthy
     networks:
-      - rayquaza-network
-
+      - homelab-network
 networks:
-  rayquaza-network:
-    name: rayquaza-network
+  homelab-network:
+    external: true
+    name: homelab-network
 ```
 
 ---
@@ -1450,25 +1471,33 @@ set -eu
 
 DIRETORIO_PROJETO="/opt/rayquaza-bot"
 
-printf '%s
-'     ""     "===================================="     "Iniciando deploy do Rayquaza"     "===================================="
+printf '%s\n' \
+    "" \
+    "====================================" \
+    "Iniciando deploy do Rayquaza" \
+    "===================================="
 
 cd "$DIRETORIO_PROJETO"
 
-printf '%s
-' "Baixando imagens atualizadas..."
-docker compose pull
+if ! docker network inspect homelab-network >/dev/null 2>&1; then
+    printf '%s\n' "Criando rede compartilhada do homelab..."
+    docker network create homelab-network
+fi
 
-printf '%s
-' "Atualizando containers..."
-docker compose up -d --remove-orphans
+printf '%s\n' "Baixando imagens atualizadas..."
+docker-compose pull
 
-printf '%s
-' "Validando containers..."
-docker compose ps
+printf '%s\n' "Atualizando containers..."
+docker-compose up -d --remove-orphans
 
-printf '%s
-'     ""     "===================================="     "Deploy do Rayquaza finalizado"     "===================================="
+printf '%s\n' "Validando containers..."
+docker-compose ps
+
+printf '%s\n' \
+    "" \
+    "====================================" \
+    "Deploy do Rayquaza finalizado" \
+    "===================================="
 ```
 
 ---
@@ -1849,6 +1878,7 @@ load_dotenv()
 class ConfiguracoesMonitoramento:
     serpapi_key: str
     rayquaza_api_url: str
+    api_token: str
     aeroporto_origem: str
     aeroporto_destino: str
     data_ida: str
@@ -1899,6 +1929,7 @@ def obter_float(nome: str) -> float:
 def carregar_configuracoes() -> ConfiguracoesMonitoramento:
     return ConfiguracoesMonitoramento(serpapi_key=obter_variavel("SERPAPI_KEY"),
                                       rayquaza_api_url=obter_variavel("RAYQUAZA_API_URL"),
+                                      api_token=obter_variavel("API_TOKEN"),
                                       aeroporto_origem=obter_variavel("VOO_AEROPORTO_ORIGEM"),
                                       aeroporto_destino=obter_variavel("VOO_AEROPORTO_DESTINO"),
                                       data_ida=obter_variavel("VOO_DATA_IDA"),
@@ -1907,7 +1938,7 @@ def carregar_configuracoes() -> ConfiguracoesMonitoramento:
                                       moeda=obter_variavel("VOO_MOEDA"),
                                       intervalo_minutos=obter_inteiro("VOO_INTERVALO_MINUTOS", 15),
                                       max_retries=obter_inteiro("VOO_MAX_RETRIES", 3),
-                                      timeout_ciclo_segundos=obter_inteiro("VOO_TIMEOUT_CICLO_SEGUNDOS", 300,))
+                                      timeout_ciclo_segundos=obter_inteiro("VOO_TIMEOUT_CICLO_SEGUNDOS", 300))
 
 
 configuracoes = carregar_configuracoes()
@@ -2094,10 +2125,12 @@ logger = logging.getLogger(__name__)
 class NotificadorRayquaza:
     def __init__(self, configuracoes: ConfiguracoesMonitoramento) -> None:
         self.api_url = configuracoes.rayquaza_api_url.rstrip("/")
+        self.api_token = configuracoes.api_token
         self.max_retries = configuracoes.max_retries
 
     async def enviar_oferta(self, oferta: OfertaVoo) -> None:
         url = f"{self.api_url}/notificacoes/promocoes-de-voo"
+        headers = {"Authorization": f"Bearer {self.api_token}"}
 
         dados_oferta = {
             "origem": oferta.origem,
@@ -2118,16 +2151,14 @@ class NotificadorRayquaza:
                 timeout = aiohttp.ClientTimeout(total=15)
 
                 async with aiohttp.ClientSession(timeout=timeout) as sessao:
-                    async with sessao.post(url,json=dados_oferta) as resposta:
+                    async with sessao.post(url, headers=headers, json=dados_oferta) as resposta:
                         dados = await resposta.json()
 
                         if resposta.status != 200:
                             erro = dados.get("erro", "erro desconhecido")
-
                             raise RuntimeError(f"Erro ao notificar o Rayquaza: {erro}")
 
                 logger.info("Notificação enviada | rota=%s-%s", oferta.origem, oferta.destino)
-
                 return
 
             except (asyncio.TimeoutError, aiohttp.ClientError) as erro:
@@ -2137,7 +2168,7 @@ class NotificadorRayquaza:
 
                 espera = 2 ** tentativa
 
-                logger.warning("Erro ao notificar Rayquaza | tentativa=%d | aguardando=%ds | erro=%s", tentativa + 1, espera, type(erro).__name__,)
+                logger.warning("Erro ao notificar Rayquaza | tentativa=%d | aguardando=%ds | erro=%s", tentativa + 1, espera, type(erro).__name__)
 
                 await asyncio.sleep(espera)
 ```
@@ -2199,4 +2230,116 @@ class FlightMonitorWorker:
             )
 
             await asyncio.sleep(intervalo)
+```
+
+---
+
+## `tests/__init__.py`
+
+**Caminho relativo:** `tests/__init__.py`
+
+```python
+[arquivo vazio]
+```
+
+---
+
+## `tests/test_autenticacao_api.py`
+
+**Caminho relativo:** `tests/test_autenticacao_api.py`
+
+```python
+import unittest
+
+from app.api.autenticacao import validar_autorizacao
+
+
+class TestAutenticacaoAPI(unittest.TestCase):
+    API_TOKEN = "token-correto"
+
+    def test_deve_autorizar_token_correto(self) -> None:
+        autorizado = validar_autorizacao("Bearer token-correto", self.API_TOKEN)
+
+        self.assertTrue(autorizado)
+
+    def test_deve_recusar_cabecalho_ausente(self) -> None:
+        autorizado = validar_autorizacao(None, self.API_TOKEN)
+
+        self.assertFalse(autorizado)
+
+    def test_deve_recusar_token_incorreto(self) -> None:
+        autorizado = validar_autorizacao("Bearer token-incorreto", self.API_TOKEN)
+
+        self.assertFalse(autorizado)
+
+    def test_deve_recusar_esquema_incorreto(self) -> None:
+        autorizado = validar_autorizacao("Basic abc123", self.API_TOKEN)
+
+        self.assertFalse(autorizado)
+
+    def test_deve_recusar_bearer_sem_token(self) -> None:
+        autorizado = validar_autorizacao("Bearer", self.API_TOKEN)
+
+        self.assertFalse(autorizado)
+
+    def test_deve_aceitar_espacos_extras(self) -> None:
+        autorizado = validar_autorizacao("Bearer    token-correto", self.API_TOKEN)
+
+        self.assertTrue(autorizado)
+
+    def test_deve_recusar_cabecalho_malformado(self) -> None:
+        autorizado = validar_autorizacao("Bearer token-correto extra", self.API_TOKEN)
+
+        self.assertFalse(autorizado)
+
+
+if __name__ == "__main__":
+    unittest.main()
+```
+
+---
+
+## `tests/test_readiness_api.py`
+
+**Caminho relativo:** `tests/test_readiness_api.py`
+
+```python
+import json
+import unittest
+from unittest.mock import Mock
+from app.api.server import RayquazaAPI
+class TestReadinessAPI(unittest.IsolatedAsyncioTestCase):
+    def criar_api(self, pronto: bool) -> RayquazaAPI:
+        bot = Mock()
+        bot.is_ready.return_value = pronto
+        return RayquazaAPI(bot=bot,
+                           host="127.0.0.1",
+                           port=8080,
+                           notification_channel_id=123,
+                           api_token="token-correto")
+    async def test_health_deve_retornar_200_mesmo_sem_discord_pronto(self) -> None:
+        api = self.criar_api(False)
+        resposta = await api.verificar_saude(Mock())
+        dados = json.loads(resposta.text)
+        self.assertEqual(resposta.status, 200)
+        self.assertEqual(dados["status"], "online")
+        self.assertEqual(dados["servico"], "rayquaza-bot")
+    async def test_ready_deve_retornar_200_quando_discord_estiver_pronto(self) -> None:
+        api = self.criar_api(True)
+        resposta = await api.verificar_prontidao(Mock())
+        dados = json.loads(resposta.text)
+        self.assertEqual(resposta.status, 200)
+        self.assertEqual(dados["status"], "ready")
+        self.assertEqual(dados["servico"], "rayquaza-bot")
+        self.assertTrue(dados["discord"])
+    async def test_ready_deve_retornar_503_quando_discord_nao_estiver_pronto(self) -> None:
+        api = self.criar_api(False)
+        resposta = await api.verificar_prontidao(Mock())
+        dados = json.loads(resposta.text)
+        self.assertEqual(resposta.status, 503)
+        self.assertEqual(dados["status"], "not_ready")
+        self.assertEqual(dados["servico"], "rayquaza-bot")
+        self.assertFalse(dados["discord"])
+if __name__ == "__main__":
+    unittest.main()
 ```

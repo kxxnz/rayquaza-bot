@@ -4,7 +4,6 @@ import logging
 from services.monitoramento_de_voos.config import ConfiguracoesMonitoramento
 from services.monitoramento_de_voos.monitor import MonitoramentoDeVoos
 
-
 logger = logging.getLogger(__name__)
 
 

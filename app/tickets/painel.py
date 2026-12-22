@@ -10,11 +10,18 @@ logger = logging.getLogger(__name__)
 
 class BotaoCriarTicket(discord.ui.Button):
     def __init__(self) -> None:
-        super().__init__(label="Criar ticket", style=discord.ButtonStyle.green, emoji="🎫", custom_id="tickets:criar")
+        super().__init__(
+            label="Criar ticket",
+            style=discord.ButtonStyle.green,
+            emoji="🎫",
+            custom_id="tickets:criar",
+        )
 
     async def callback(self, interaction: discord.Interaction) -> None:
         if interaction.guild is None:
-            await interaction.response.send_message("Os tickets só podem ser criados dentro do servidor.", ephemeral=True)
+            await interaction.response.send_message(
+                "Os tickets só podem ser criados dentro do servidor.", ephemeral=True
+            )
             return
 
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -24,16 +31,23 @@ class BotaoCriarTicket(discord.ui.Button):
         canal, criado = await servico.criar_ticket(interaction)
 
         if canal is None:
-            await interaction.followup.send("Não foi possível criar o ticket. Verifique as permissões do bot.", ephemeral=True)
+            await interaction.followup.send(
+                "Não foi possível criar o ticket. Verifique as permissões do bot.",
+                ephemeral=True,
+            )
             return
 
         if not criado:
-            await interaction.followup.send(f"Você já possui um ticket em aberto: {canal.mention}", ephemeral=True)
+            await interaction.followup.send(
+                f"Você já possui um ticket em aberto: {canal.mention}", ephemeral=True
+            )
             return
 
         await canal.send(view=MensagemInicialTicket(interaction.user))
 
-        await interaction.followup.send(f"Ticket criado com sucesso: {canal.mention}", ephemeral=True)
+        await interaction.followup.send(
+            f"Ticket criado com sucesso: {canal.mention}", ephemeral=True
+        )
 
 
 class PainelTickets(discord.ui.LayoutView):

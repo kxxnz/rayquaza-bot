@@ -1,8 +1,7 @@
 services:
   rayquaza-bot:
-    image: jpwrlld/rayquaza-bot:${IMAGE_TAG:-latest}
+    image: ${GHCR_IMAGE:-ghcr.io/kxxnz/rayquaza-bot}:${IMAGE_TAG:-latest}
     container_name: rayquaza-bot
-    platform: linux/386
     restart: unless-stopped
     env_file:
       - .env
@@ -16,17 +15,14 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=5)"
+        - "import os, urllib.request; request=urllib.request.Request('http://127.0.0.1:8080/ready', headers={'Authorization': 'Bearer ' + os.environ['API_TOKEN']}); urllib.request.urlopen(request, timeout=5)"
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 20s
-    networks:
-      - homelab-network
   monitoramento-de-voos:
-    image: jpwrlld/rayquaza-bot:${IMAGE_TAG:-latest}
+    image: ${GHCR_IMAGE:-ghcr.io/kxxnz/rayquaza-bot}:${IMAGE_TAG:-latest}
     container_name: monitoramento-de-voos
-    platform: linux/386
     restart: unless-stopped
     command: python -m services.monitoramento_de_voos.main
     env_file:
@@ -36,9 +32,3 @@ services:
     depends_on:
       rayquaza-bot:
         condition: service_healthy
-    networks:
-      - homelab-network
-networks:
-  homelab-network:
-    external: true
-    name: homelab-network

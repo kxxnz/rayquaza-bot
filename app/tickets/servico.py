@@ -24,14 +24,11 @@ class ServicoTickets:
         if servidor is None:
             return None, False
 
-        categoria = servidor.get_channel(
-            configuracoes.ticket_category_id
-        )
+        categoria = servidor.get_channel(configuracoes.ticket_category_id)
 
         if not isinstance(categoria, discord.CategoryChannel):
             logger.error(
-                "Categoria de tickets não encontrada "
-                "| categoria_id=%s",
+                "Categoria de tickets não encontrada | categoria_id=%s",
                 configuracoes.ticket_category_id,
             )
             return None, False
@@ -83,16 +80,14 @@ class ServicoTickets:
             return None, False
         except discord.HTTPException:
             logger.exception(
-                "Erro do Discord ao criar ticket "
-                "| usuario=%s | usuario_id=%s",
+                "Erro do Discord ao criar ticket | usuario=%s | usuario_id=%s",
                 usuario,
                 usuario.id,
             )
             return None, False
 
         logger.info(
-            "Ticket criado | canal=%s | usuario=%s | "
-            "usuario_id=%s | servidor=%s",
+            "Ticket criado | canal=%s | usuario=%s | usuario_id=%s | servidor=%s",
             canal.name,
             usuario,
             usuario.id,

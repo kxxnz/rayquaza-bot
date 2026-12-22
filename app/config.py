@@ -37,20 +37,24 @@ def carregar_as_configuracoes() -> Configuracoes:
     if not api_token:
         raise ValueError("O token da API nao foi configurado/encontrado.")
     if not notification_channel_id:
-        raise ValueError("O ID do canal de notificacoes nao foi configurado/encontrado.")
+        raise ValueError(
+            "O ID do canal de notificacoes nao foi configurado/encontrado."
+        )
     if not ticket_panel_channel_id:
         raise ValueError("O ID do canal de ticket nao foi configurado/encontrado.")
     if not ticket_category_id:
         raise ValueError("O ID da categoria de ticket nao foi configurado/encontrado.")
 
-    return Configuracoes(bot_token=bot_token,
-                         command_prefix='.',
-                         api_host=api_host,
-                         api_port=api_port,
-                         api_token=api_token,
-                         notification_channel_id=notification_channel_id,
-                         ticket_category_id=ticket_category_id,
-                         ticket_panel_channel_id=ticket_panel_channel_id)
+    return Configuracoes(
+        bot_token=bot_token,
+        command_prefix=".",
+        api_host=api_host,
+        api_port=api_port,
+        api_token=api_token,
+        notification_channel_id=notification_channel_id,
+        ticket_category_id=ticket_category_id,
+        ticket_panel_channel_id=ticket_panel_channel_id,
+    )
 
 
 configuracoes = carregar_as_configuracoes()
