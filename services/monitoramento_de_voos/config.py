@@ -5,16 +5,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DESTINOS_PADRAO = "GRU,GIG,BSB,CWB,FLN,POA,REC,SSA,FOR,CNF,SCL,EZE,MVD,ASU,MIA,LIS,MAD"
-
-
 @dataclass(frozen=True)
 class ConfiguracoesMonitoramento:
     serpapi_key: str
     rayquaza_api_url: str
     api_token: str
     aeroportos_origem: str
-    aeroportos_destino: str
     data_ida: str
     data_volta: str | None
     moeda: str
@@ -55,7 +51,6 @@ def carregar_configuracoes() -> ConfiguracoesMonitoramento:
         or "http://127.0.0.1:8080",
         api_token=obter_variavel("API_TOKEN"),
         aeroportos_origem="IGU,CAC",
-        aeroportos_destino=os.getenv("VOO_AEROPORTOS_DESTINO") or DESTINOS_PADRAO,
         data_ida=obter_variavel("VOO_DATA_IDA"),
         data_volta=os.getenv("VOO_DATA_VOLTA"),
         moeda="BRL",

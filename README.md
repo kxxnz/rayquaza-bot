@@ -3,7 +3,7 @@ Bot para Discord focado em automações, integrações e aprendizado com micross
 
 ## Monitoramento de voos
 
-O monitoramento roda como tarefa de fundo no mesmo processo do bot, iniciando após a conexão com o Discord; não há um container separado. Busca partidas de Foz do Iguaçu (IGU) e Cascavel (CAC), para destinos nacionais e internacionais populares, com preços em reais. O conjunto padrão de destinos evita exigir aeroportos no `.env`; `VOO_AEROPORTOS_DESTINO` é um override opcional com códigos IATA separados por vírgula. Não há preço máximo: só são consideradas ofertas que a SerpApi classifica como `low`. É necessário definir `VOO_DATA_IDA`; `VOO_DATA_VOLTA` é opcional.
+O monitoramento roda como tarefa de fundo no mesmo processo do bot, iniciando após a conexão com o Discord; não há um container separado. Busca partidas de Foz do Iguaçu (IGU) e Cascavel (CAC) para qualquer destino, com preços em reais. Não há preço máximo: só são consideradas ofertas que a SerpApi classifica como `low`. É necessário definir `VOO_DATA_IDA`; `VOO_DATA_VOLTA` é opcional.
 
 O intervalo padrão é 240 minutos (4 horas), cerca de 186 buscas em 31 dias, abaixo das 250 buscas mensais do plano Free da [SerpApi](https://serpapi.com/pricing). Isso deixa margem para outras consultas na mesma conta; `VOO_INTERVALO_MINUTOS` pode ser aumentado conforme o uso total.
 

@@ -38,9 +38,8 @@ class ClienteSerpApi:
                 ofertas = self._converter_ofertas(dados)
 
                 logger.info(
-                    "Consulta finalizada | origens=%s | destinos=%s | ofertas_baixas=%d",
+                    "Consulta finalizada | origens=%s | ofertas_baixas=%d",
                     self.configuracoes.aeroportos_origem,
-                    self.configuracoes.aeroportos_destino,
                     len(ofertas),
                 )
 
@@ -74,7 +73,6 @@ class ClienteSerpApi:
             "engine": "google_flights",
             "api_key": self.configuracoes.serpapi_key,
             "departure_id": self.configuracoes.aeroportos_origem,
-            "arrival_id": self.configuracoes.aeroportos_destino,
             "outbound_date": self.configuracoes.data_ida,
             "currency": self.configuracoes.moeda,
             "hl": "pt",
@@ -148,17 +146,17 @@ class ClienteSerpApi:
 
     def _montar_link_google_flights(self) -> str:
         origens = self.configuracoes.aeroportos_origem
-        destinos = self.configuracoes.aeroportos_destino
         data_ida = self.configuracoes.data_ida
         data_volta = self.configuracoes.data_volta
 
         if data_volta:
             pesquisa = (
-                f"Google Flights de {origens} para {destinos} {data_ida} {data_volta}"
+                f"Google Flights de {origens} para qualquer destino "
+                f"{data_ida} {data_volta}"
             )
         else:
             pesquisa = (
-                f"Google Flights de {origens} para {destinos} "
+                f"Google Flights de {origens} para qualquer destino "
                 f"{data_ida} somente ida"
             )
 
