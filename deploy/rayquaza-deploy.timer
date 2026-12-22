@@ -2,9 +2,10 @@
 Description=Verifica atualizacoes do Rayquaza
 
 [Timer]
-OnActiveSec=1min
-OnUnitInactiveSec=5min
+OnBootSec=5min
+OnUnitActiveSec=15min
 Unit=rayquaza-deploy.service
+AccuracySec=1min
 
 [Install]
 WantedBy=timers.target

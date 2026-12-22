@@ -6,7 +6,6 @@ import aiohttp
 from services.monitoramento_de_voos.config import ConfiguracoesMonitoramento
 from services.monitoramento_de_voos.modelos import OfertaVoo
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -39,23 +38,36 @@ class NotificadorRayquaza:
                 timeout = aiohttp.ClientTimeout(total=15)
 
                 async with aiohttp.ClientSession(timeout=timeout) as sessao:
-                    async with sessao.post(url, headers=headers, json=dados_oferta) as resposta:
+                    async with sessao.post(
+                        url, headers=headers, json=dados_oferta
+                    ) as resposta:
                         dados = await resposta.json()
 
                         if resposta.status != 200:
                             erro = dados.get("erro", "erro desconhecido")
                             raise RuntimeError(f"Erro ao notificar o Rayquaza: {erro}")
 
-                logger.info("Notificação enviada | rota=%s-%s", oferta.origem, oferta.destino)
+                logger.info(
+                    "Notificação enviada | rota=%s-%s", oferta.origem, oferta.destino
+                )
                 return
 
             except (asyncio.TimeoutError, aiohttp.ClientError) as erro:
                 if tentativa >= self.max_retries:
-                    logger.error("Notificação falhou | tentativas=%d | erro=%s", tentativa + 1, type(erro).__name__)
+                    logger.error(
+                        "Notificação falhou | tentativas=%d | erro=%s",
+                        tentativa + 1,
+                        type(erro).__name__,
+                    )
                     raise
 
-                espera = 2 ** tentativa
+                espera = 2**tentativa
 
-                logger.warning("Erro ao notificar Rayquaza | tentativa=%d | aguardando=%ds | erro=%s", tentativa + 1, espera, type(erro).__name__)
+                logger.warning(
+                    "Erro ao notificar Rayquaza | tentativa=%d | aguardando=%ds | erro=%s",
+                    tentativa + 1,
+                    espera,
+                    type(erro).__name__,
+                )
 
                 await asyncio.sleep(espera)

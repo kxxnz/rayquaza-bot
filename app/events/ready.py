@@ -28,7 +28,9 @@ ID: {self.bot.user.id}
 
     @commands.Cog.listener()
     async def on_command(self, contexto: commands.Context) -> None:
-        comando = (contexto.command.qualified_name if contexto.command else "desconhecido")
+        comando = (
+            contexto.command.qualified_name if contexto.command else "desconhecido"
+        )
         servidor = contexto.guild.name if contexto.guild else "Mensagem direta"
         canal = getattr(contexto.channel, "name", "desconhecido")
 
@@ -43,8 +45,13 @@ ID: {self.bot.user.id}
         )
 
     @commands.Cog.listener()
-    async def on_command_completion(self, contexto: commands.Context,) -> None:
-        comando = (contexto.command.qualified_name if contexto.command else "desconhecido")
+    async def on_command_completion(
+        self,
+        contexto: commands.Context,
+    ) -> None:
+        comando = (
+            contexto.command.qualified_name if contexto.command else "desconhecido"
+        )
         servidor = contexto.guild.name if contexto.guild else "Mensagem direta"
         canal = getattr(contexto.channel, "name", "desconhecido")
 
@@ -59,15 +66,25 @@ ID: {self.bot.user.id}
         )
 
     @commands.Cog.listener()
-    async def on_command_error(self, contexto: commands.Context,erro: commands.CommandError,) -> None:
+    async def on_command_error(
+        self,
+        contexto: commands.Context,
+        erro: commands.CommandError,
+    ) -> None:
         if isinstance(erro, commands.CommandNotFound):
-            logger.warning("Comando inexistente | usuario=%s | mensagem=%s", contexto.author,contexto.message.content,)
-            
+            logger.warning(
+                "Comando inexistente | usuario=%s | mensagem=%s",
+                contexto.author,
+                contexto.message.content,
+            )
+
             await contexto.reply("Esse comando não existe.")
-            
+
             return
 
-        comando = (contexto.command.qualified_name if contexto.command else "desconhecido")
+        comando = (
+            contexto.command.qualified_name if contexto.command else "desconhecido"
+        )
         servidor = contexto.guild.name if contexto.guild else "Mensagem direta"
         canal = getattr(contexto.channel, "name", "desconhecido")
 
