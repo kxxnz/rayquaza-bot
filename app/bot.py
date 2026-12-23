@@ -34,6 +34,7 @@ class RayquazaBot(commands.Bot):
         # carregar as extensões do bot
         await self.load_extension("app.commands.general")
         await self.load_extension("app.commands.tickets")
+        await self.load_extension("app.commands.casa")
         await self.load_extension("app.events.ready")
         await self.load_extension("app.events.membros")
 
