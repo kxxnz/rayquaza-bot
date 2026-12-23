@@ -15,6 +15,10 @@ Todas as rotas, incluindo `/health` e `/ready`, exigem `Authorization: Bearer <A
 
 Use `.help` para ver os comandos disponíveis e `.status` para consultar conexão, latência, servidores e tempo online.
 
+## Painel Home Assistant
+
+Administradores podem usar `.casa` para receber por DM um painel de luzes e switches/tomadas, com status e controles para ligar/desligar; luzes compatíveis também oferecem brilho e cores, e cenas só são exibidas quando afetam exclusivamente luzes. Configure `HOME_ASSISTANT_URL` com a origem da API do Home Assistant (por exemplo, `http://<IP-do-Home-Assistant>:8123`, sem o caminho do dashboard) e `HOME_ASSISTANT_TOKEN` com um [token de acesso de longa duração](https://developers.home-assistant.io/docs/api/rest/#authentication). Gere o token no perfil do usuário do Home Assistant; o dashboard do AppDaemon não fornece esse token. A API REST exige Bearer mesmo quando o dashboard local não pede login. O token fica apenas no `.env`, nunca no código ou em mensagens do Discord.
+
 ## Deploy no GHCR
 
 O workflow publica `ghcr.io/kxxnz/rayquaza-bot:latest` e uma tag imutável `sha-<commit>` após pushes em `main` ou `master`; testes e build precisam passar antes da publicação. A imagem inclui `linux/386`, `linux/amd64` e `linux/arm64`. O Compose não faz build no servidor e usa `GHCR_IMAGE` e `IMAGE_TAG` do `.env`.

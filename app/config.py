@@ -17,6 +17,8 @@ class Configuracoes:
     notification_channel_id: int
     ticket_panel_channel_id: int
     ticket_category_id: int
+    home_assistant_url: str | None
+    home_assistant_token: str | None
 
 
 def carregar_as_configuracoes() -> Configuracoes:
@@ -54,6 +56,8 @@ def carregar_as_configuracoes() -> Configuracoes:
         notification_channel_id=notification_channel_id,
         ticket_category_id=ticket_category_id,
         ticket_panel_channel_id=ticket_panel_channel_id,
+        home_assistant_url=os.getenv("HOME_ASSISTANT_URL") or None,
+        home_assistant_token=os.getenv("HOME_ASSISTANT_TOKEN") or None,
     )
 
 
