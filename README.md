@@ -17,7 +17,15 @@ Use `.help` para ver os comandos disponíveis e `.status` para consultar conexã
 
 ## Painel Home Assistant
 
-Administradores podem usar `.casa` para receber por DM um painel de luzes e switches/tomadas, com status e controles para ligar/desligar; luzes compatíveis também oferecem brilho e cores, e cenas só são exibidas quando afetam exclusivamente luzes. Configure `HOME_ASSISTANT_URL` com a origem da API do Home Assistant (por exemplo, `http://<IP-do-Home-Assistant>:8123`, sem o caminho do dashboard) e `HOME_ASSISTANT_TOKEN` com um [token de acesso de longa duração](https://developers.home-assistant.io/docs/api/rest/#authentication). Gere o token no perfil do usuário do Home Assistant; o dashboard do AppDaemon não fornece esse token. A API REST exige Bearer mesmo quando o dashboard local não pede login. O token fica apenas no `.env`, nunca no código ou em mensagens do Discord.
+Administradores podem usar `.casa` para receber por DM um painel com dispositivos agrupados por cômodo, cenas favoritas, clima, energia e presença. Luzes e switches continuam paginados. Termostatos aceitam setpoints dentro dos limites reportados pelo Home Assistant e da faixa segura de 0 a 120 na unidade da entidade; ventiladores podem ser ligados/desligados. Favoritos são por usuário e persistem no volume Docker `rayquaza-data`.
+
+As rotinas de presença são manuais. Configure `HOME_ASSISTANT_ARRIVAL_SCENE` e/ou `HOME_ASSISTANT_DEPARTURE_SCENE` com IDs `scene.*` para mostrar “Cheguei” e “Saí”; cenas só são aceitas quando seus alvos conhecidos são exclusivamente luzes. Nenhuma cena é acionada automaticamente por presença.
+
+Alertas ficam desligados até configurar `HOME_ASSISTANT_ALERT_CHANNEL_ID` e uma allowlist em `HOME_ASSISTANT_ALERT_ENTITIES`, separada por vírgulas. A allowlist aceita `binary_sensor.*` e `sensor.*`: sensores binários notificam ao ativar ou ficar indisponíveis; sensores de bateria notificam ao cruzar para 20% ou menos. Há cooldown de 60 segundos por entidade. A conexão usa WebSocket e reconecta com backoff.
+
+Enquanto o painel está aberto, ele consulta estados a cada 30 segundos e edita o embed somente quando algo muda. A leitura não envia comandos aos dispositivos.
+
+Configure `HOME_ASSISTANT_URL` com a origem da API do Home Assistant (por exemplo, `http://<IP-do-Home-Assistant>:8123`, sem o caminho do dashboard) e `HOME_ASSISTANT_TOKEN` com um [token de acesso de longa duração](https://developers.home-assistant.io/docs/api/rest/#authentication). Gere o token no perfil do usuário do Home Assistant; o dashboard do AppDaemon não fornece esse token. As APIs REST e WebSocket exigem Bearer. O token fica apenas no `.env`, nunca no código ou em mensagens do Discord. Não remova o volume `rayquaza-data` ao atualizar a imagem: ele guarda as cenas favoritas.
 
 ## Deploy no GHCR
 

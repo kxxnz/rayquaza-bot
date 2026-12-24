@@ -39,6 +39,7 @@ COPY services ./services
 COPY main.py .
 
 RUN useradd --create-home --uid 10001 rayquaza \
+    && mkdir -p /app/data \
     && chown -R rayquaza:rayquaza /app
 
 USER rayquaza
